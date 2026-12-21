@@ -1,0 +1,29 @@
+.t-display {
+  font-family: var(--font-display);
+  font-variation-settings: 'wdth' 122;
+  letter-spacing: -0.025em;
+  line-height: 0.94;
+  text-transform: uppercase;
+}
+
+.t-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.t-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.t-body {
+  font-family: var(--font-sans);
+  font-variation-settings: 'wdth' 100;
+  font-weight: 300;
+  line-height: 1.62;
+  color: var(--text-secondary);
+}

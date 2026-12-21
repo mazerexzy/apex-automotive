@@ -1,0 +1,7 @@
+.apex/
+node_modules/
+dist/
+reference/
+.DS_Store
+Thumbs.db
+*.log

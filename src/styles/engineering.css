@@ -1,0 +1,842 @@
+/* Stage 5 — ENGINEERING & EXPLODED VIEW Styles */
+
+/* Soften dark studio vignette slightly in Engineering mode so exploded wheels & panels shine */
+.hero--engineering-active .hero__vignette {
+  background:
+    linear-gradient(
+      90deg,
+      rgba(5, 5, 7, 0.88) 0%,
+      rgba(5, 5, 7, 0.54) 22%,
+      rgba(5, 5, 7, 0.08) 36%,
+      rgba(5, 5, 7, 0) 48%
+    ),
+    linear-gradient(
+      270deg,
+      rgba(5, 5, 7, 0.78) 0%,
+      rgba(5, 5, 7, 0.32) 4.2%,
+      rgba(5, 5, 7, 0) 9%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(5, 5, 7, 0.68) 0%,
+      rgba(5, 5, 7, 0) 16%,
+      rgba(5, 5, 7, 0) 76%,
+      rgba(5, 5, 7, 0.94) 100%
+    );
+}
+
+/* ============================================================================
+   3D Interactive Architectural Hotspot Pins (mounted via Drei <Html>)
+   ============================================================================ */
+.eng-pin {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  pointer-events: auto;
+  cursor: pointer;
+  transition:
+    opacity 0.35s var(--ease-cinematic),
+    transform 0.35s var(--ease-cinematic);
+}
+
+.eng-pin--dimmed {
+  opacity: 0.38;
+}
+
+.eng-pin--dimmed:hover,
+.eng-pin--hovered,
+.eng-pin--active {
+  opacity: 1;
+}
+
+.eng-pin__ring {
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  border: 1px solid rgba(244, 245, 247, 0.52);
+  background: rgba(5, 5, 7, 0.6);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  transition:
+    transform 0.35s var(--ease-cinematic),
+    border-color 0.3s ease,
+    background-color 0.3s ease;
+}
+
+.eng-pin__dot {
+  position: relative;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--text-primary);
+  transition:
+    transform 0.3s var(--ease-cinematic),
+    background-color 0.3s ease;
+}
+
+.eng-pin:hover .eng-pin__ring,
+.eng-pin--hovered .eng-pin__ring {
+  transform: scale(1.25);
+  border-color: var(--text-primary);
+}
+
+.eng-pin--active .eng-pin__ring {
+  transform: scale(1.32);
+  border-color: var(--accent-crimson);
+  background: rgba(215, 25, 32, 0.18);
+}
+
+.eng-pin--active .eng-pin__dot {
+  background-color: var(--accent-crimson);
+  transform: scale(1.15);
+}
+
+.eng-pin__tag {
+  position: absolute;
+  left: 28px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(8, 10, 14, 0.82);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  pointer-events: none;
+  transition:
+    border-color 0.25s ease,
+    color 0.25s ease,
+    background-color 0.25s ease,
+    transform 0.3s var(--ease-cinematic);
+}
+
+.eng-pin__index {
+  color: var(--text-muted);
+}
+
+.eng-pin__label {
+  display: inline-block;
+  max-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition:
+    max-width 0.35s var(--ease-cinematic),
+    opacity 0.25s ease;
+}
+
+.eng-pin:hover .eng-pin__tag,
+.eng-pin--hovered .eng-pin__tag,
+.eng-pin--active .eng-pin__tag {
+  border-color: rgba(255, 255, 255, 0.34);
+  color: var(--text-primary);
+  background: rgba(10, 12, 17, 0.92);
+}
+
+.eng-pin--active .eng-pin__tag {
+  border-color: rgba(215, 25, 32, 0.72);
+}
+
+.eng-pin--active .eng-pin__index,
+.eng-pin:hover .eng-pin__index,
+.eng-pin--hovered .eng-pin__index {
+  color: var(--accent-crimson);
+}
+
+.eng-pin:hover .eng-pin__label,
+.eng-pin--hovered .eng-pin__label,
+.eng-pin--active .eng-pin__label {
+  max-width: 140px;
+  opacity: 1;
+}
+
+/* ============================================================================
+   Left Editorial Technical Dossier Overlay
+   ============================================================================ */
+.eng-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  max-width: 440px;
+  opacity: 0;
+  transform: translateY(14px);
+  pointer-events: none;
+  transition:
+    opacity 0.55s var(--ease-cinematic),
+    transform 0.55s var(--ease-cinematic);
+}
+
+.eng-overlay--visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.eng-overlay__frame {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  animation: revealActEnter 0.55s var(--ease-cinematic) both;
+}
+
+.eng-overlay__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.eng-overlay__eyebrow .t-eyebrow {
+  white-space: nowrap;
+}
+
+.eng-overlay__slate {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.19em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 14px;
+  white-space: nowrap;
+}
+
+.eng-overlay__title {
+  font-size: clamp(1.85rem, 2.85vw, 2.7rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 0.98;
+  color: var(--text-primary);
+  margin-bottom: 14px;
+}
+
+.eng-overlay__description {
+  font-size: clamp(0.84rem, 0.95vw, 0.92rem);
+  max-width: 42ch;
+  color: var(--text-secondary);
+  margin-bottom: 20px;
+}
+
+/* 3-Column Animated KPI Telemetry Strip */
+.eng-metrics {
+  width: 100%;
+  max-width: 430px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  padding: 14px 0 18px;
+  border-top: 1px solid var(--border-hairline);
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.eng-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.eng-metric__label {
+  font-family: var(--font-mono);
+  font-size: 0.54rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.eng-metric__value-row {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.eng-metric__value {
+  font-family: var(--font-display);
+  font-size: clamp(1.25rem, 1.7vw, 1.55rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.eng-metric__unit {
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.eng-metric__sub {
+  font-family: var(--font-mono);
+  font-size: 0.52rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* Primary Dossier Actions */
+.eng-overlay__actions {
+  margin-top: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  pointer-events: auto;
+}
+
+.eng-primary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 22px;
+  border: 1px solid var(--text-primary);
+  background-color: var(--text-primary);
+  color: var(--text-inverse);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition:
+    background-color 0.3s var(--ease-cinematic),
+    border-color 0.3s var(--ease-cinematic),
+    color 0.3s var(--ease-cinematic);
+}
+
+.eng-primary-btn__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--accent-crimson);
+  transition: background-color 0.3s ease;
+}
+
+.eng-primary-btn:hover {
+  background-color: #ffffff;
+}
+
+.eng-primary-btn--exploded {
+  border-color: rgba(215, 25, 32, 0.72);
+  background-color: rgba(215, 25, 32, 0.16);
+  color: var(--text-primary);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.eng-primary-btn--exploded:hover {
+  border-color: var(--accent-crimson);
+  background-color: rgba(215, 25, 32, 0.28);
+}
+
+.eng-secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(10, 12, 17, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  font-family: var(--font-mono);
+  font-size: 0.63rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  transition:
+    border-color 0.25s ease,
+    color 0.25s ease,
+    background-color 0.25s ease;
+}
+
+.eng-secondary-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.eng-overlay__hint {
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* ============================================================================
+   Bottom Architectural Exploded View Scrubber & Subsystem Dock
+   ============================================================================ */
+.eng-dock {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-hairline);
+  opacity: 0;
+  transform: translateY(14px);
+  pointer-events: none;
+  transition:
+    opacity 0.55s var(--ease-cinematic),
+    transform 0.55s var(--ease-cinematic);
+}
+
+.eng-dock--visible {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.eng-dock__top {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 24px;
+}
+
+.eng-scrubber {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.eng-scrubber__toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 34px;
+  min-width: 108px;
+  padding: 0 14px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(10, 12, 17, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-primary);
+  flex-shrink: 0;
+  transition:
+    border-color 0.25s ease,
+    background-color 0.25s ease;
+}
+
+.eng-scrubber__dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background-color: var(--text-muted);
+  transition: background-color 0.25s ease;
+}
+
+.eng-scrubber__toggle:hover {
+  border-color: var(--border-strong);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.eng-scrubber__toggle--active {
+  border-color: rgba(215, 25, 32, 0.68);
+  background: rgba(215, 25, 32, 0.14);
+}
+
+.eng-scrubber__toggle--active .eng-scrubber__dot {
+  background-color: var(--accent-crimson);
+}
+
+.eng-scrubber__track-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 180px;
+}
+
+.eng-scrubber__slider-box {
+  position: relative;
+  height: 16px;
+  display: flex;
+  align-items: center;
+}
+
+.eng-scrubber__rail {
+  position: relative;
+  width: 100%;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.eng-scrubber__fill {
+  height: 100%;
+  background: var(--accent-crimson);
+}
+
+.eng-scrubber__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  cursor: ew-resize;
+}
+
+.eng-scrubber__input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 14px;
+  border: 1px solid var(--text-primary);
+  background: var(--bg-void);
+  cursor: ew-resize;
+  transition:
+    transform 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.eng-scrubber__input::-webkit-slider-thumb:hover {
+  border-color: var(--accent-crimson);
+  transform: scaleY(1.15);
+}
+
+.eng-scrubber__input::-moz-range-thumb {
+  width: 12px;
+  height: 14px;
+  border-radius: 0;
+  border: 1px solid var(--text-primary);
+  background: var(--bg-void);
+  cursor: ew-resize;
+}
+
+.eng-scrubber__phases {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.eng-phase-tick {
+  font-family: var(--font-mono);
+  font-size: 0.54rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  padding: 0;
+  white-space: nowrap;
+  transition: color 0.25s ease;
+}
+
+.eng-phase-tick:hover,
+.eng-phase-tick--reached {
+  color: var(--text-secondary);
+}
+
+.eng-scrubber__readout {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+  min-width: 44px;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.eng-dock__utilities {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.eng-util-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--border-hairline);
+  background: rgba(10, 12, 17, 0.65);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  transition:
+    border-color 0.25s ease,
+    color 0.25s ease,
+    background-color 0.25s ease;
+}
+
+.eng-util-btn__dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background-color: var(--text-muted);
+  transition: background-color 0.25s ease;
+}
+
+.eng-util-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.eng-util-btn--active {
+  border-color: var(--border-subtle);
+  color: var(--text-primary);
+}
+
+.eng-util-btn--active .eng-util-btn__dot {
+  background-color: var(--accent-crimson);
+}
+
+.eng-dock__divider {
+  width: 1px;
+  height: 16px;
+  background-color: var(--border-subtle);
+}
+
+/* 6-Column Engineering Subsystem Selector Strip */
+.eng-subsystems {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: clamp(10px, 1.4vw, 20px);
+}
+
+.eng-sub-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+  padding: 2px 0;
+  color: var(--text-muted);
+  transition: color 0.25s var(--ease-cinematic);
+}
+
+.eng-sub-btn__bar {
+  display: block;
+  width: 100%;
+  height: 2px;
+  background-color: var(--border-hairline);
+  transition: background-color 0.3s var(--ease-cinematic);
+}
+
+.eng-sub-btn__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.61rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.eng-sub-btn__index {
+  font-size: 0.56rem;
+  opacity: 0.72;
+}
+
+.eng-sub-btn:hover,
+.eng-sub-btn--hovered {
+  color: var(--text-primary);
+}
+
+.eng-sub-btn:hover .eng-sub-btn__bar,
+.eng-sub-btn--hovered .eng-sub-btn__bar {
+  background-color: rgba(244, 245, 247, 0.42);
+}
+
+.eng-sub-btn--active {
+  color: var(--text-primary);
+}
+
+.eng-sub-btn--active .eng-sub-btn__bar {
+  background-color: var(--accent-crimson);
+}
+
+.eng-sub-btn--active .eng-sub-btn__index {
+  color: var(--accent-crimson);
+  opacity: 1;
+}
+
+/* ============================================================================
+   Responsive Engineering Breakpoints
+   ============================================================================ */
+@media (max-width: 1200px) {
+  .eng-dock__top {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .eng-dock__utilities {
+    justify-content: space-between;
+  }
+}
+
+@media (max-width: 900px) {
+  .hero:not(.hero--engineering-active) .eng-overlay,
+  .hero:not(.hero--engineering-active) .eng-dock {
+    display: none;
+  }
+
+  .hero--engineering-active .hero__vignette {
+    background:
+      linear-gradient(
+        180deg,
+        rgba(5, 5, 7, 0.44) 0%,
+        rgba(5, 5, 7, 0) 14%,
+        rgba(5, 5, 7, 0) 34%,
+        rgba(5, 5, 7, 0.92) 47%,
+        rgba(5, 5, 7, 0.99) 58%,
+        rgba(5, 5, 7, 1) 100%
+      );
+  }
+
+  .hero--engineering-active .hero__copy--receded,
+  .hero--engineering-active .cinema-caption,
+  .hero--engineering-active .reveal-overlay,
+  .hero--engineering-active .hero__bottom-dock--hidden,
+  .hero--engineering-active .reveal-timeline {
+    display: none;
+  }
+
+  .hero--engineering-active .eng-overlay {
+    position: relative;
+    max-width: 100%;
+    padding-bottom: 14px;
+  }
+
+  .hero--engineering-active .eng-dock {
+    position: relative;
+    padding-top: 12px;
+    gap: 12px;
+  }
+
+  .eng-overlay__slate {
+    font-size: 0.55rem;
+    letter-spacing: 0.14em;
+    white-space: normal;
+  }
+
+  .eng-overlay__title {
+    font-size: 1.72rem;
+    margin-bottom: 8px;
+  }
+
+  .eng-overlay__description {
+    font-size: 0.82rem;
+    margin-bottom: 12px;
+  }
+
+  .eng-metrics {
+    max-width: 100%;
+    gap: 10px;
+    padding: 10px 0 12px;
+  }
+
+  .eng-metric__value {
+    font-size: 1.15rem;
+  }
+
+  .eng-metric__sub {
+    display: none;
+  }
+
+  .eng-overlay__actions {
+    margin-top: 12px;
+    width: 100%;
+  }
+
+  .eng-primary-btn {
+    flex: 1 1 auto;
+    min-height: 40px;
+  }
+
+  .eng-overlay__hint {
+    display: none;
+  }
+
+  .eng-scrubber {
+    gap: 10px;
+  }
+
+  .eng-scrubber__toggle {
+    min-width: 90px;
+    padding: 0 10px;
+  }
+
+  .eng-scrubber__phases {
+    display: none;
+  }
+
+  .eng-dock__divider {
+    display: none;
+  }
+
+  .eng-subsystems {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 14px;
+    padding-right: 14px;
+    -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 88%, transparent 100%);
+    mask-image: linear-gradient(90deg, #000 0%, #000 88%, transparent 100%);
+  }
+
+  .eng-subsystems::-webkit-scrollbar {
+    display: none;
+  }
+
+  .eng-sub-btn {
+    flex: 0 0 auto;
+    min-width: 96px;
+  }
+
+  /* Keep 3D pins compact on narrow screens */
+  .eng-pin .eng-pin__label {
+    display: none;
+  }
+
+  .eng-pin__tag {
+    left: 22px;
+    padding: 2px 5px;
+    font-size: 0.5rem;
+  }
+}
