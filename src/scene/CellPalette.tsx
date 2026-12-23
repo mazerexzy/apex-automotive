@@ -49,12 +49,12 @@ export function CellLighting({ reduced, children }: { reduced: boolean; children
     paintSplashState.toIndex = paint;
   }, [paint]);
 
+  const qa = useMemo(parsePaintSplashQaOverride, []);
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.05);
     const { accent, wave } = uniforms;
 
     // Localhost deterministic QA freeze (`?paintSplash=0.38&paint=3&fromPaint=2`)
-    const qa = parsePaintSplashQaOverride();
     if (qa && qa.progress < 0.999) {
       const toIdx = qa.paintIndex ?? paint;
       const fromIdx = qa.fromIndex ?? (toIdx === 2 ? 0 : 2);

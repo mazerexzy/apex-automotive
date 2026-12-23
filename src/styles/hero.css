@@ -790,7 +790,7 @@
 }
 
 .studio-loader--exiting {
-  pointer-events: none;
+  background: #050507;
 }
 
 /* Dual Vertical Split Curtains */

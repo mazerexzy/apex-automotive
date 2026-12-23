@@ -66,6 +66,7 @@ function CyclesStudioHDRI() {
         }
       },
       (err) => {
+        if (disposed) return;
         console.error('[APEX Studio] Failed to load Cycles HDRI:', err);
         markHdriReady();
       }
@@ -122,7 +123,7 @@ export function StudioLighting({
   const cockpitKeyCol = useMemo(() => new THREE.Color('#eef4ff'), []);
   const cockpitWarmCol = useMemo(() => new THREE.Color('#ffd8b8'), []);
   const lastShadowKeyPos = useRef(new THREE.Vector3(999, 999, 999));
-  const shadowBootstrapFrames = useRef(0);
+  const lastShadowTime = useRef(-1);
   const { gl } = useThree();
 
   // Zero-recompile smart shadow map gating: skip redundant PCF shadow raster passes
@@ -217,7 +218,6 @@ export function StudioLighting({
         keyLightRef.current !== null &&
         keyLightRef.current.position.distanceToSquared(lastShadowKeyPos.current) > 0.0004;
       const sceneAnimating =
-        shadowBootstrapFrames.current < 160 ||
         !cover ||
         scrollDirector.studioBreakup > 0.004 ||
         scrollDirector.floorFracture > 0.004 ||
@@ -229,8 +229,11 @@ export function StudioLighting({
         hoverState.carEnergy > 0.004 ||
         seismicState.shockEnergy > 0.004 ||
         keyMoved;
-      if (shadowBootstrapFrames.current < 160) shadowBootstrapFrames.current++;
-      if (cabin < 0.56 && sceneAnimating) {
+      // The car casts hundreds of shadow draws. Keep their update rate
+      // independent of display refresh while the track and wheels move.
+      const interval = quality.tier === 'medium' ? 1 / 30 : 1 / 60;
+      if (cabin < 0.56 && sceneAnimating && (t - lastShadowTime.current >= interval - .001 || t < lastShadowTime.current)) {
+        lastShadowTime.current = t;
         gl.shadowMap.needsUpdate = true;
         if (keyLightRef.current) lastShadowKeyPos.current.copy(keyLightRef.current.position);
       }

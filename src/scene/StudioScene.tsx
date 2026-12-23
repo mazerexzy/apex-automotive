@@ -2,7 +2,7 @@ import { CellLighting } from './CellPalette';
 import { CellOptics } from './CellOptics';
 import { ScenePrewarmer } from './ScenePrewarmer';
 import { TestCell } from './TestCell';
-import { Suspense, useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useRef, useState } from 'react';
 import { markVehicleMounted } from '../animations/preloadBus';
 import {
   ENGINEERING_OVERVIEW_LIGHTING,
@@ -36,6 +36,7 @@ interface StudioSceneProps {
   reducedMotion: boolean;
   resetSignal: number;
   onVehicleReady?: (result: VehicleCalibrationResult) => void;
+  introDone: boolean;
   onExperienceReady?: () => void;
   onOrbitStateChange?: (isModified: boolean) => void;
   onAutoOrbitPause?: () => void;
@@ -53,30 +54,15 @@ export function StudioScene({
   reducedMotion,
   resetSignal,
   onVehicleReady,
+  introDone,
   onExperienceReady,
   onOrbitStateChange,
   onAutoOrbitPause,
 }: StudioSceneProps) {
   const [vehicleReady, setVehicleReady] = useState(false);
   const [experienceReady, setExperienceReady] = useState(false);
-  const [alienDone, setAlienDone] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return true;
-    const w = window as Window & { __alienIntroDone?: boolean };
-    return Boolean(w.__alienIntroDone) || !document.getElementById('alien-preloader');
-  });
-
-  useEffect(() => {
-    if (alienDone) return;
-    const onDone = () => setAlienDone(true);
-    window.addEventListener('alien:done', onDone, { once: true });
-    const fallback = window.setTimeout(onDone, 7500);
-    return () => {
-      window.removeEventListener('alien:done', onDone);
-      window.clearTimeout(fallback);
-    };
-  }, [alienDone]);
-
-  const stageUnveiled = experienceReady && alienDone;
+  const renderFrame = useRef(false);
+  const stageUnveiled = experienceReady && introDone;
 
   const handleVehicleReady = useCallback(
     (result: VehicleCalibrationResult) => {
@@ -108,8 +94,8 @@ export function StudioScene({
       <color attach="background" args={['#060608']} />
       <fog attach="fog" args={['#070709', 14.5, 34]} />
 
-      <ScenePrewarmer onExperienceReady={handleExperienceReady} />
-      <CellOptics samples={quality.tier === 'high' ? 4 : 0} />
+      <ScenePrewarmer renderFrame={renderFrame} anisotropy={quality.anisotropy} onExperienceReady={handleExperienceReady} />
+      <CellOptics renderFrame={renderFrame} active={stageUnveiled} tier={quality.tier} />
       <TestCell reduced={reducedMotion} resolution={quality.tier === 'low' ? 0 : Math.min(768, quality.reflectorResolution)} />
       <StudioLighting cover={cover}
         quality={quality}
@@ -151,7 +137,7 @@ export function StudioScene({
       />
       <HoverInteractionController
         cover={cover}
-        vehicleReady={vehicleReady}
+        vehicleReady={stageUnveiled}
         pointerRef={pointerRef}
         reducedMotion={reducedMotion}
       />

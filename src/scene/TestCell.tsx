@@ -1,10 +1,9 @@
+import { useStudioMaps } from '../animations/preloadBus';
 import { useContext, useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { useTexture } from '@react-three/drei';
 import * as T from 'three';
 import { paintSplashState } from '../animations/paintSplashBus';
 import { scrollDirector } from '../animations/scrollDirector';
-import { assetUrl } from '../config/assetUrl';
 import { CellPalette } from './CellPalette';
 import { TestFloor } from './TestFloor';
 
@@ -142,11 +141,7 @@ function createBayStencilTexture(label: string): T.CanvasTexture {
  */
 function FlutedGalleryWall({ bay01Angle, bay01Y }: { bay01Angle: number; bay01Y: number }) {
   const palette = useContext(CellPalette);
-  const [concrete, rough, wallNeutralGi] = useTexture([
-    assetUrl('/hall/concrete_wall_007_Diffuse.jpg'),
-    assetUrl('/hall/concrete_wall_007_Rough.jpg'),
-    assetUrl('/hall/hall_wall_neutral_gi.jpg'),
-  ]);
+  const { wall: concrete, wallRough: rough, wallGi: wallNeutralGi } = useStudioMaps();
 
   const wallGroupRef = useRef<T.Group>(null);
   const stencil01 = useMemo(() => createBayStencilTexture('01'), []);
@@ -340,12 +335,7 @@ function ArchitecturalCeiling() {
   const offsetX = isPortrait ? 0 : 0.2;
   const offsetZ = isPortrait ? 0 : -1.8;
 
-  const [ceilingGi, outerCeilingGi, plasterDiff, plasterRough] = useTexture([
-    assetUrl('/hall/hall_ceiling_gi.jpg'),
-    assetUrl('/hall/hall_outer_ceiling_gi.jpg'),
-    assetUrl('/hall/concrete_wall_007_Diffuse.jpg'),
-    assetUrl('/hall/concrete_wall_007_Rough.jpg'),
-  ]);
+  const { ceiling: ceilingGi, outerCeiling: outerCeilingGi, wall: plasterDiff, wallRough: plasterRough } = useStudioMaps();
 
   const assets = useMemo(() => {
     ceilingGi.colorSpace = T.SRGBColorSpace;

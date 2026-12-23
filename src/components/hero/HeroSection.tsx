@@ -44,6 +44,8 @@ export function HeroSection({
   const pointerRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const [reducedMotion, setReducedMotion] = useState(false);
   const [playing,setPlaying] = useState(false);
+  const [introDone, setIntroDone] = useState(false);
+  const handleIntroComplete = useCallback(() => setIntroDone(true), []);
   const [experienceReady, setExperienceReady] = useState(false);
   const [webglUnavailable, setWebglUnavailable] = useState(false);
   const [activeShot, setActiveShot] = useState<CameraShotId>('hero');
@@ -67,7 +69,7 @@ export function HeroSection({
   const activePreset = CAMERA_SHOT_MAP[activeShot];
 
   const isHeroFraming = !configuring && !isSpecialMode && activeShot === 'hero';
-  const choosing = isHeroFraming && atStart && experienceReady && !webglUnavailable && !playing;
+  const choosing = isHeroFraming && atStart && introDone && experienceReady && !webglUnavailable && !playing;
   useEffect(() => observeStory(journey => setAtStart(journey < 0.024 || journey >= 0.990)), []);
   const showStudioCaption = !configuring && !isSpecialMode && activeShot !== 'hero';
 
@@ -133,7 +135,7 @@ export function HeroSection({
     const handleKeyDown = (event: KeyboardEvent) => {
       const tag = (event.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if (hidden || (tag === 'BUTTON' && event.code === 'Space')) return;
+      if (!introDone || hidden || (tag === 'BUTTON' && event.code === 'Space')) return;
       if (document.querySelector('[role="dialog"]')) return;
 
       const digit = Number(event.key);
@@ -162,6 +164,7 @@ export function HeroSection({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
     hidden,
+    introDone,
     activeShot,
   ]);
 
@@ -283,6 +286,7 @@ export function HeroSection({
           pointerRef={pointerRef}
           reducedMotion={reducedMotion}
           resetSignal={resetSignal}
+          introDone={introDone}
           onExperienceReady={handleExperienceReady}
           onWebGLUnavailableChange={setWebglUnavailable}
           onOrbitStateChange={setIsOrbitModified}
@@ -293,7 +297,7 @@ export function HeroSection({
         <div className="hero__vignette" aria-hidden="true" />
 
         {/* Luxury Editorial Chronograph Preloader (waits for ALL models, HDRI, textures & GPU shaders) */}
-        <StudioLoaderOverlay ready={experienceReady || webglUnavailable} />
+        <StudioLoaderOverlay onComplete={handleIntroComplete} ready={experienceReady || webglUnavailable} />
 
         {/* Dynamic Vertical Cinema Chapter Rail & Shatter Breakout Caption */}
         <ScrollCinemaHud visible={!hidden && !webglUnavailable} isCover={isHeroFraming} />

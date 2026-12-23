@@ -1,5 +1,6 @@
+import { useStudioMaps } from '../animations/preloadBus';
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { useGLTF, useTexture } from '@react-three/drei';
+import { useGLTF } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { hoverRegistry, hoverState } from '../animations/hoverBus';
@@ -676,21 +677,19 @@ export function StoneMonolithDrop({
   const letterScale = isPortrait ? PORTRAIT_LETTER_SCALE : DESKTOP_LETTER_SCALE;
   const spreadMul = isPortrait ? PORTRAIT_SPREAD_RATIO : 1.0;
 
-  const [rockDiff, rockNorm, rockRough] = useTexture([
-    assetUrl('/hall/concrete_wall_007_Diffuse.jpg'),
-    assetUrl('/hall/concrete_wall_007_nor_gl.jpg'),
-    assetUrl('/hall/concrete_wall_007_Rough.jpg'),
-  ]);
+  const { wall, wallNormal: rockNorm, wallRough: rockRough } = useStudioMaps();
+  // The stone uses sRGB albedo. Wall shaders sample the same source as raw data.
+  const rockDiff = useMemo(() => wall.clone(), [wall]);
+  useEffect(() => () => rockDiff.dispose(), [rockDiff]);
 
   // Share the preloaded brick metadata promise populated right at app boot
   const [brickMeta, setBrickMeta] = useState<BrickMetaFile | null>(null);
   useEffect(() => {
-    markMonolithMounted();
     let cancelled = false;
     getBrickMetaPromise().then((json) => {
       if (!cancelled && json?.letters) {
         setBrickMeta(json as BrickMetaFile);
-      }
+      } else if (!cancelled) markMonolithMounted();
     });
     return () => {
       cancelled = true;
@@ -1398,6 +1397,7 @@ export function StoneMonolithDrop({
       bricksSimRef.current[li] = simList;
       texBuf.tex.needsUpdate = true;
     }
+    markMonolithMounted();
   }, [brickMeta, brickTexBuffers]);
 
   useEffect(() => {

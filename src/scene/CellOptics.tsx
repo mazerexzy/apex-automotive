@@ -1,3 +1,4 @@
+import type { QualityTier } from '../config/quality';
 import { useEffect, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as T from 'three';
@@ -19,7 +20,11 @@ const FULLSCREEN_VERT = `
  * 4. Final filmic composite applies AgX tone mapping, subtle photographic S-curve contrast,
  *    gentle edge vignette, and fine cinema grain.
  */
-export function CellOptics({ samples }: { samples: number }) {
+export function CellOptics({ renderFrame, active, tier }: {
+  renderFrame: React.RefObject<boolean>; active: boolean; tier: QualityTier;
+}) {
+  const samples = tier === 'high' ? 4 : 0;
+  const compact = tier === 'low';
   const pipe = useMemo(() => {
     const sceneTarget = new T.WebGLRenderTarget(2, 2, {
       samples,
@@ -172,6 +177,7 @@ export function CellOptics({ samples }: { samples: number }) {
   );
 
   useFrame(({ gl, scene, camera }) => {
+    if (!active && !renderFrame.current) return;
     if (!gl.extensions.has('EXT_color_buffer_float')) {
       gl.render(scene, camera);
       return;
@@ -180,9 +186,10 @@ export function CellOptics({ samples }: { samples: number }) {
     gl.getDrawingBufferSize(pipe.size);
     const w = Math.max(2, pipe.size.x);
     const h = Math.max(2, pipe.size.y);
-    // 0.35x optical bloom buffer cuts post-processing fill-rate by ~51% with identical smooth halation
-    const bw = Math.max(2, Math.floor(w * 0.35));
-    const bh = Math.max(2, Math.floor(h * 0.35));
+    // Reduce bloom fill rate independently of the car and UI.
+    const scale = compact ? .22 : .35;
+    const bw = Math.max(2, Math.floor(w * scale));
+    const bh = Math.max(2, Math.floor(h * scale));
 
     if (pipe.sceneTarget.width !== w || pipe.sceneTarget.height !== h) {
       pipe.sceneTarget.setSize(w, h);
@@ -203,7 +210,7 @@ export function CellOptics({ samples }: { samples: number }) {
     gl.render(pipe.extractScene, pipe.orthoCam);
 
     // 3. Two separable Gaussian blur passes (wide silky optical glow)
-    for (let iter = 0; iter < 2; iter++) {
+    for (let iter = 0; iter < (compact ? 1 : 2); iter++) {
       pipe.blurMat.uniforms.tInput.value = pipe.blurA.texture;
       pipe.blurMat.uniforms.uDir.value.set(1, 0);
       gl.setRenderTarget(pipe.blurB);

@@ -1,10 +1,9 @@
+import { useStudioMaps } from '../animations/preloadBus';
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { useTexture } from '@react-three/drei';
 import * as THREE from 'three';
 import { markTrackMounted } from '../animations/preloadBus';
 import { carLiveTransform, scrollDirector } from '../animations/scrollDirector';
-import { assetUrl } from '../config/assetUrl';
 import { pccbFloorGlowState } from './vehicle/PorscheHoverEffects';
 
 const TRACK_SPAN_Z = 200; // loops cleanly from z = -70m behind car to +130m ahead
@@ -68,11 +67,7 @@ function trackBendSlope(z: number, curve: number): number {
 export function MidnightRaceTrack({ reducedMotion }: { reducedMotion: boolean }) {
   const { camera } = useThree();
 
-  const [asphaltDiff, asphaltNorm, asphaltRough] = useTexture([
-    assetUrl('/hall/concrete_floor_02_Diffuse.jpg'),
-    assetUrl('/hall/concrete_floor_02_nor_gl.jpg'),
-    assetUrl('/hall/concrete_floor_02_Rough.jpg'),
-  ]);
+  const { floor: asphaltDiff, floorNormal: asphaltNorm, floorRough: asphaltRough } = useStudioMaps();
 
   const rootRef = useRef<THREE.Group>(null);
   const kerbMeshRef = useRef<THREE.InstancedMesh>(null);

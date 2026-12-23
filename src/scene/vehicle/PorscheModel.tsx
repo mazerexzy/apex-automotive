@@ -350,6 +350,7 @@ export function PorscheModel({
   }, [highlightedSubsystem]);
 
   // Per-frame 60 FPS Exploded View kinematics, Localized Porsche Precision Hover & Scroll Film Choreography
+  const qaSplash = useMemo(parsePaintSplashQaOverride, []);
   useFrame((state, delta) => {
     const rig = explodeRigRef.current;
     if (!rig) return;
@@ -432,7 +433,6 @@ export function PorscheModel({
     );
 
     if (paintSweep.current) {
-      const qaSplash = parsePaintSplashQaOverride();
       if (qaSplash && qaSplash.progress < 0.999) {
         const fromIdx = qaSplash.fromIndex ?? (finish.paint === 2 ? 0 : 2);
         const fromSpec = PAINT_MATERIAL_SPECS[fromIdx] ?? PAINT_MATERIAL_SPECS[2];

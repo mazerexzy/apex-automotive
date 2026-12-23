@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   getPreloadSnapshot,
@@ -11,6 +11,7 @@ import { BrandMark } from '../layout/BrandMark';
 
 interface StudioLoaderOverlayProps {
   ready: boolean;
+  onComplete: () => void;
 }
 
 const DIAL_CENTER = 180;
@@ -63,25 +64,12 @@ function CornerReticle({ position }: { position: 'tl' | 'tr' | 'bl' | 'br' }) {
   );
 }
 
-/**
- * Editorial Swiss-Horlogerie × Porsche Weissach Full-Viewport Preloader:
- * - Tracks honest 4-stage pipeline readiness (GLB models, Cycles EXR HDRI & PBR maps,
- *   full-scene GPU shader & PSO pre-warming, and stage calibration) so zero freezes
- *   occur once the user begins scrolling.
- * - Features architectural corner crosshairs, precision 36/120-tick circular chronograph
- *   dial with glowing crimson needle tip, bottom-up brushed champagne-silver APEX fill,
- *   and a split-curtain vertical reveal synced to the falling stone monolith.
- */
-export function StudioLoaderOverlay({ ready }: StudioLoaderOverlayProps) {
+// The dial hands off to Alien only after the calibrated frame is ready.
+export function StudioLoaderOverlay({ ready, onComplete }: StudioLoaderOverlayProps) {
   const previewFraction = useMemo(() => parseLoaderPreviewOverride(), []);
   const isPreview = previewFraction !== null;
 
   const [snapshot, setSnapshot] = useState<PreloadSnapshot>(() => getPreloadSnapshot());
-  const [alienDone, setAlienDone] = useState<boolean>(() => {
-    if (isPreview || typeof window === 'undefined') return true;
-    const w = window as Window & { __alienIntroDone?: boolean };
-    return Boolean(w.__alienIntroDone) || !document.getElementById('alien-preloader');
-  });
   const [smoothPct, setSmoothPct] = useState<number>(() =>
     isPreview ? Math.round(previewFraction * 100) : Math.max(4, getPreloadSnapshot().percent)
   );
@@ -90,28 +78,50 @@ export function StudioLoaderOverlay({ ready }: StudioLoaderOverlayProps) {
 
   const targetPctRef = useRef(smoothPct);
   const smoothPctRef = useRef(smoothPct);
-  const exitStartedRef = useRef(false);
 
-  // Wait for the opening "CREATED BY ALIEN" splash before dismissing our chronograph preloader
-  useEffect(() => {
-    if (alienDone || isPreview) return;
-    const onDone = () => setAlienDone(true);
-    window.addEventListener('alien:done', onDone, { once: true });
-    const fallback = window.setTimeout(onDone, 7500);
-    return () => {
-      window.removeEventListener('alien:done', onDone);
-      window.clearTimeout(fallback);
+  useLayoutEffect(() => {
+    const root = document.getElementById('root')!;
+    document.documentElement.classList.add('ap-lock');
+    root.inert = true;
+    const release = () => {
+      root.inert = false;
+      document.documentElement.classList.remove('ap-lock');
     };
-  }, [alienDone, isPreview]);
+    if (!unmounted) return release;
+
+    // Layout effect swaps the two overlays before the browser can paint the car.
+    let cancelled = false;
+    const intro = (window as Window & { playAlienIntro?: () => Promise<void> }).playAlienIntro;
+    const finish = () => {
+      if (cancelled) return;
+      release();
+      onComplete();
+    };
+    if (intro) void intro().then(finish, finish);
+    else finish();
+    return () => { cancelled = true; release(); };
+  }, [unmounted, onComplete]);
+
+  useEffect(() => {
+    if (!exiting) return;
+    const timer = window.setTimeout(() => setUnmounted(true), 360);
+    return () => window.clearTimeout(timer);
+  }, [exiting]);
+
+  useEffect(() => {
+    if (isPreview || exiting || smoothPct < 100) return;
+    const timer = window.setTimeout(() => setExiting(true), 180);
+    return () => window.clearTimeout(timer);
+  }, [isPreview, exiting, smoothPct]);
 
   // Subscribe to real preloadBus telemetry
   useEffect(() => {
-    if (isPreview) return;
+    if (isPreview || unmounted) return;
     return subscribePreload((next) => {
       setSnapshot(next);
       targetPctRef.current = next.experienceReady ? 100 : Math.max(targetPctRef.current, next.percent);
     });
-  }, [isPreview]);
+  }, [isPreview, unmounted]);
 
   // Reflect parent WebGL fallback / ready override cleanly
   useEffect(() => {
@@ -128,11 +138,10 @@ export function StudioLoaderOverlay({ ready }: StudioLoaderOverlayProps) {
     let lastTime = performance.now();
 
     const tick = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      const dt = Math.min(0.2, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
 
-      // Hold gently at 96% until the Alien splash unveils the chronograph preloader
-      const target = alienDone ? targetPctRef.current : Math.min(96, targetPctRef.current);
+      const target = targetPctRef.current;
       const cur = smoothPctRef.current;
       const diff = target - cur;
 
@@ -147,20 +156,11 @@ export function StudioLoaderOverlay({ ready }: StudioLoaderOverlayProps) {
       }
 
       if (
-        alienDone &&
         (ready || snapshot.experienceReady) &&
-        smoothPctRef.current >= 99.6 &&
-        !exitStartedRef.current
+        smoothPctRef.current >= 99.6
       ) {
         smoothPctRef.current = 100;
         setSmoothPct(100);
-        exitStartedRef.current = true;
-        window.setTimeout(() => {
-          setExiting(true);
-          window.setTimeout(() => {
-            setUnmounted(true);
-          }, 940);
-        }, 220);
         return;
       }
 
@@ -169,7 +169,7 @@ export function StudioLoaderOverlay({ ready }: StudioLoaderOverlayProps) {
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [isPreview, alienDone, ready, snapshot.experienceReady, unmounted]);
+  }, [isPreview, ready, snapshot.experienceReady, unmounted]);
 
   // Precompute static SVG chronograph tick geometry once
   const dialTicks = useMemo(() => {

@@ -1,10 +1,9 @@
+import { useStudioMaps } from '../animations/preloadBus';
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { useTexture } from '@react-three/drei';
 import * as THREE from 'three';
 import { markDeconstructionMounted } from '../animations/preloadBus';
 import { scrollDirector } from '../animations/scrollDirector';
-import { assetUrl } from '../config/assetUrl';
 
 function seeded(n: number): number {
   const s = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
@@ -82,14 +81,7 @@ export function StudioDeconstruction({ reducedMotion }: { reducedMotion: boolean
   const ringOffsetX = isPortrait ? 0.0 : 0.2;
   const ringOffsetZ = isPortrait ? 0.0 : -1.8;
 
-  const [concreteWallDiff, concreteWallNorm, concreteFloorDiff, concreteFloorNorm, concreteFloorRough] =
-    useTexture([
-      assetUrl('/hall/concrete_wall_007_Diffuse.jpg'),
-      assetUrl('/hall/concrete_wall_007_nor_gl.jpg'),
-      assetUrl('/hall/concrete_floor_02_Diffuse.jpg'),
-      assetUrl('/hall/concrete_floor_02_nor_gl.jpg'),
-      assetUrl('/hall/concrete_floor_02_Rough.jpg'),
-    ]);
+  const { wall: concreteWallDiff, wallNormal: concreteWallNorm, floor: concreteFloorDiff, floorNormal: concreteFloorNorm, floorRough: concreteFloorRough } = useStudioMaps();
 
   const groupRef = useRef<THREE.Group>(null);
   const wallMeshRef = useRef<THREE.InstancedMesh>(null);
@@ -395,7 +387,7 @@ export function StudioDeconstruction({ reducedMotion }: { reducedMotion: boolean
     if (!grp) return;
 
     const brk = reducedMotion ? 0 : scrollDirector.studioBreakup;
-    const visible = brk > 0.002 && brk < 0.985;
+    const visible = brk > 0.002 && brk < 0.96;
     grp.visible = visible;
     if (!visible) return;
 

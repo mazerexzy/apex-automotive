@@ -212,6 +212,7 @@ export const calloutProjection = {
   inFront: true,
 };
 
+const initialScrollOverride = parseScrollDevOverride();
 const COL_STUDIO_RING = new THREE.Color('#fff5e6');
 const COL_SHATTER_RING = new THREE.Color('#c6e4ff');
 
@@ -314,7 +315,7 @@ let lastFocusZone = 0;
 
 export function stepScrollDirector(dt: number, reducedMotion: boolean) {
   const safeDt = Math.max(0.001, Math.min(dt, 0.08));
-  const qaOverride = parseScrollDevOverride();
+  const qaOverride = initialScrollOverride;
 
   if (qaOverride !== null) {
     scrollDirector.qaScrollActive = true;

@@ -30,6 +30,89 @@ import {
   sphericalToPosition,
 } from './cameraPresets';
 
+function createCameraTables(tall: boolean) {
+  const distScale = tall ? 0.84 : 1.0;
+  const mobFov = tall ? 7.0 : 0.0;
+  const mobY = tall ? 0.095 : 0.0;
+  const knots: number[][] = [
+    // 0.000: Calm 30mm Studio Monolith Hero Rest (exact verified framing!)
+    [0.000, 0.615, 1.476, 1.00, 0.00, 0.57, 0.02, 0.0, 0.0, tall ? -0.015 : -0.012, 0.0],
+    // 0.095: SEISMIC SHATTER PUSH-THROUGH — Low wide aggressive nose-rush with -4.3° Dutch bank!
+    [0.095, 0.34, 1.522, 0.77 * distScale, 0.02, 0.52, 0.45, 12.5 + mobFov, 0.0, tall ? 0.04 : -0.01, -0.074],
+    // 0.155: HIGH AERIAL CRANE REVEAL -> FPV DIVE onto curving midnight circuit!
+    [0.155, -0.26, 1.05, 1.06 * distScale, 0.04, 0.54, 0.28, 14.5 + mobFov, 0.0, mobY * 0.6, 0.068],
+    // 0.230: CALLOUT 01 (FRONT AERO & LIFTED WEISSACH HOOD)
+    [0.230, 0.38, 1.385, 0.70 * distScale, 0.06, 0.56, 1.15, 6.2 + mobFov, tall ? 0.0 : -0.108, tall ? mobY : 0.032, 0.052],
+    // 0.340: CALLOUT 02 (TELESCOPED FRONT WHEEL & 750°C PCCB ROTOR)
+    [0.340, 0.54, 1.495, 0.74 * distScale, 0.34, 0.44, 0.76, 8.0 + mobFov, tall ? 0.0 : 0.128, tall ? mobY : -0.012, -0.058],
+    // 0.450: CALLOUT 03 (ACTIVE SWAN-NECK DRS & WINGTIP CONDENSATION VORTICES)
+    [0.450, 2.30, 1.285, 0.81 * distScale, 0.06, 0.76, -1.02, 9.6 + mobFov, tall ? 0.0 : -0.125, tall ? mobY : 0.088, 0.065],
+    // 0.560: CALLOUT 04 (4.0L FLAT-SIX & TITANIUM EXHAUST FLAMES)
+    [0.560, 2.66, 1.462, 0.78 * distScale, 0.06, 0.52, -1.04, 11.4 + mobFov, tall ? 0.0 : -0.172, tall ? mobY : 0.022, -0.048],
+    // 0.640: Smooth exterior driver-side sweep before cabin entry glide
+    [0.640, 1.92, 1.38, 0.58 * distScale, 0.16, 0.74, -0.22, 12.0 + mobFov, 0.0, 0.0, -0.02],
+    // 0.934: Punchy kinetic whip-out & braking tension as studio walls/floor/LED arcs slam shut!
+    [0.934, 0.79, 1.448, 0.83 * distScale, 0.00, 0.56, 0.08, 9.2 + mobFov, 0.0, tall ? -0.012 : -0.012, -0.026],
+    // 0.960: Crisp establishing pull-back right as gallery seals & A-P-E-X begin plunging from ceiling ring!
+    [0.960, 0.635, 1.472, 0.97, 0.00, 0.57, 0.03, 1.8, 0.0, tall ? -0.015 : -0.012, 0.0],
+    // 0.988: EXACT SCENE 1 HERO REST (100% bit-for-bit identical to 0.000 -> seamless cyclic loop!)
+    [0.988, 0.615, 1.476, 1.00, 0.00, 0.57, 0.02, 0.0, 0.0, tall ? -0.015 : -0.012, 0.0],
+    // 1.000: Hold exact Scene 1 Hero Rest
+    [1.000, 0.615, 1.476, 1.00, 0.00, 0.57, 0.02, 0.0, 0.0, tall ? -0.015 : -0.012, 0.0],
+  ];
+  const cabinKnots: number[][] = [
+    // Entry glide cleanly above driver door sill looking into cabin
+    [0.618, 1.42, 1.09, -0.48, 0.16, 0.80, 0.30, tall ? 54 : 44, -0.02],
+    // Gliding cleanly THROUGH the rolled-down upper driver window aperture
+    [0.662, 0.56, 1.03, -0.34, 0.22, 0.80, 0.40, tall ? 58 : 48, 0.0],
+    // BEAT 05 (0.708): DRIVER INTERFACE — Race-Tex Wheel, 9,000 RPM Cluster, PCM & Windshield Track!
+    [0.708, 0.31, 0.96, tall ? -0.42 : -0.35, 0.20, 0.79, 0.48, tall ? 66 : 52, 0.0],
+    // Smooth sweep across cabin center toward passenger vantage
+    [0.748, -0.08, 0.965, -0.30, 0.14, 0.76, 0.38, tall ? 60 : 50, 0.015],
+    // BEAT 06 (0.785): TRACK TELEMETRY — 7-Speed PDK, Carbon Console, 10.9" PCM OLED & Sport Chrono!
+    [0.785, -0.41, 0.97, tall ? -0.28 : -0.24, 0.05, 0.735, 0.32, tall ? 58 : 48, 0.018],
+    // Smooth arc forward along passenger dash corner looking diagonally back at full CFRP bucket seats
+    [0.824, -0.44, 0.985, 0.06, 0.18, 0.73, -0.18, tall ? 60 : 50, 0.0],
+    // BEAT 07 (0.860): WEISSACH COCKPIT — 100% INSIDE CABIN framing BOTH sculpted Guards Red CFRP Buckets!
+    [0.860, tall ? -0.42 : -0.46, 0.99, tall ? 0.28 : 0.24, 0.22, 0.71, -0.28, tall ? 62 : 52, -0.014],
+    // Clean high glide back out through open driver window aperture above door beltline!
+    [0.904, 0.74, 1.09, 0.18, 0.02, 0.68, -0.04, tall ? 52 : 44, 0.0],
+    // Smooth unobstructed exit pull-back along driver front-3/4 corridor toward Hero!
+    [0.932, 2.50, 1.18, 2.55, 0.00, 0.60, 0.04, tall ? 50 : 38, 0.0],
+  ];
+  return { knots, cabinKnots };
+}
+
+const portraitTables = createCameraTables(true);
+const landscapeTables = createCameraTables(false);
+
+const evalCatmull = (table: number[][], tVal: number) => {
+  let seg = 0;
+  while (seg < table.length - 2 && tVal > table[seg + 1][0]) seg++;
+  const k0 = table[Math.max(0, seg - 1)];
+  const k1 = table[seg];
+  const k2 = table[seg + 1];
+  const k3 = table[Math.min(table.length - 1, seg + 2)];
+  const spanT = Math.max(0.0001, k2[0] - k1[0]);
+  const u = THREE.MathUtils.clamp((tVal - k1[0]) / spanT, 0, 1);
+  const u2 = u * u;
+  const u3 = u2 * u;
+  return (col: number) => {
+    const p0 = k0[col];
+    const p1 = k1[col];
+    const p2 = k2[col];
+    const p3 = k3[col];
+    const m1 = 0.5 * (p2 - p0);
+    const m2 = 0.5 * (p3 - p1);
+    return (
+      (2 * u3 - 3 * u2 + 1) * p1 +
+      (u3 - 2 * u2 + u) * m1 +
+      (-2 * u3 + 3 * u2) * p2 +
+      (u3 - u2) * m2
+    );
+  };
+};
+
 type OrbitControlsHandle = ComponentRef<typeof OrbitControls>;
 
 export interface RevealDirectorControl {
@@ -703,63 +786,7 @@ export function CameraDirector({
         // Act IV  (0.932..1.000): Reverse Studio Reconstruction -> Exact Hero Rest (Loop!)
         // Knots: [journey, az, polar, distMul, targetX, targetY, targetZ, fovDelta, shiftX, shiftY, rollRad]
         // =========================================================================
-        const distScale = tall ? 0.84 : 1.0;
-        const mobFov = tall ? 7.0 : 0.0;
-        const mobY = tall ? 0.095 : 0.0;
-        const knots: number[][] = [
-          // 0.000: Calm 30mm Studio Monolith Hero Rest (exact verified framing!)
-          [0.000, 0.615, 1.476, 1.00, 0.00, 0.57, 0.02, 0.0, 0.0, tall ? -0.015 : -0.012, 0.0],
-          // 0.095: SEISMIC SHATTER PUSH-THROUGH — Low wide aggressive nose-rush with -4.3° Dutch bank!
-          [0.095, 0.34, 1.522, 0.77 * distScale, 0.02, 0.52, 0.45, 12.5 + mobFov, 0.0, tall ? 0.04 : -0.01, -0.074],
-          // 0.155: HIGH AERIAL CRANE REVEAL -> FPV DIVE onto curving midnight circuit!
-          [0.155, -0.26, 1.05, 1.06 * distScale, 0.04, 0.54, 0.28, 14.5 + mobFov, 0.0, mobY * 0.6, 0.068],
-          // 0.230: CALLOUT 01 (FRONT AERO & LIFTED WEISSACH HOOD)
-          [0.230, 0.38, 1.385, 0.70 * distScale, 0.06, 0.56, 1.15, 6.2 + mobFov, tall ? 0.0 : -0.108, tall ? mobY : 0.032, 0.052],
-          // 0.340: CALLOUT 02 (TELESCOPED FRONT WHEEL & 750°C PCCB ROTOR)
-          [0.340, 0.54, 1.495, 0.74 * distScale, 0.34, 0.44, 0.76, 8.0 + mobFov, tall ? 0.0 : 0.128, tall ? mobY : -0.012, -0.058],
-          // 0.450: CALLOUT 03 (ACTIVE SWAN-NECK DRS & WINGTIP CONDENSATION VORTICES)
-          [0.450, 2.30, 1.285, 0.81 * distScale, 0.06, 0.76, -1.02, 9.6 + mobFov, tall ? 0.0 : -0.125, tall ? mobY : 0.088, 0.065],
-          // 0.560: CALLOUT 04 (4.0L FLAT-SIX & TITANIUM EXHAUST FLAMES)
-          [0.560, 2.66, 1.462, 0.78 * distScale, 0.06, 0.52, -1.04, 11.4 + mobFov, tall ? 0.0 : -0.172, tall ? mobY : 0.022, -0.048],
-          // 0.640: Smooth exterior driver-side sweep before cabin entry glide
-          [0.640, 1.92, 1.38, 0.58 * distScale, 0.16, 0.74, -0.22, 12.0 + mobFov, 0.0, 0.0, -0.02],
-          // 0.934: Punchy kinetic whip-out & braking tension as studio walls/floor/LED arcs slam shut!
-          [0.934, 0.79, 1.448, 0.83 * distScale, 0.00, 0.56, 0.08, 9.2 + mobFov, 0.0, tall ? -0.012 : -0.012, -0.026],
-          // 0.960: Crisp establishing pull-back right as gallery seals & A-P-E-X begin plunging from ceiling ring!
-          [0.960, 0.635, 1.472, 0.97, 0.00, 0.57, 0.03, 1.8, 0.0, tall ? -0.015 : -0.012, 0.0],
-          // 0.988: EXACT SCENE 1 HERO REST (100% bit-for-bit identical to 0.000 -> seamless cyclic loop!)
-          [0.988, 0.615, 1.476, 1.00, 0.00, 0.57, 0.02, 0.0, 0.0, tall ? -0.015 : -0.012, 0.0],
-          // 1.000: Hold exact Scene 1 Hero Rest
-          [1.000, 0.615, 1.476, 1.00, 0.00, 0.57, 0.02, 0.0, 0.0, tall ? -0.015 : -0.012, 0.0],
-        ];
-
-        const evalCatmull = (table: number[][], tVal: number) => {
-          let seg = 0;
-          while (seg < table.length - 2 && tVal > table[seg + 1][0]) seg++;
-          const k0 = table[Math.max(0, seg - 1)];
-          const k1 = table[seg];
-          const k2 = table[seg + 1];
-          const k3 = table[Math.min(table.length - 1, seg + 2)];
-          const spanT = Math.max(0.0001, k2[0] - k1[0]);
-          const u = THREE.MathUtils.clamp((tVal - k1[0]) / spanT, 0, 1);
-          const u2 = u * u;
-          const u3 = u2 * u;
-          return (col: number) => {
-            const p0 = k0[col];
-            const p1 = k1[col];
-            const p2 = k2[col];
-            const p3 = k3[col];
-            const m1 = 0.5 * (p2 - p0);
-            const m2 = 0.5 * (p3 - p1);
-            return (
-              (2 * u3 - 3 * u2 + 1) * p1 +
-              (u3 - 2 * u2 + u) * m1 +
-              (-2 * u3 + 3 * u2) * p2 +
-              (u3 - u2) * m2
-            );
-          };
-        };
-
+        const { knots, cabinKnots } = tall ? portraitTables : landscapeTables;
         const sample = evalCatmull(knots, p);
 
         const quakeScale = Math.max(1 - smoothstep(p, 0.02, 0.14), smoothstep(p, 0.946, 0.956));
@@ -817,26 +844,6 @@ export function CameraDirector({
 
           // 2. Evaluate millimeter-verified 6-DOF car-local Cockpit Fly-Through Spline!
           // [journey, eyeX, eyeY, eyeZ, lookX, lookY, lookZ, fov, rollRad]
-          const cabinKnots: number[][] = [
-            // Entry glide cleanly above driver door sill looking into cabin
-            [0.618, 1.42, 1.09, -0.48, 0.16, 0.80, 0.30, tall ? 54 : 44, -0.02],
-            // Gliding cleanly THROUGH the rolled-down upper driver window aperture
-            [0.662, 0.56, 1.03, -0.34, 0.22, 0.80, 0.40, tall ? 58 : 48, 0.0],
-            // BEAT 05 (0.708): DRIVER INTERFACE — Race-Tex Wheel, 9,000 RPM Cluster, PCM & Windshield Track!
-            [0.708, 0.31, 0.96, tall ? -0.42 : -0.35, 0.20, 0.79, 0.48, tall ? 66 : 52, 0.0],
-            // Smooth sweep across cabin center toward passenger vantage
-            [0.748, -0.08, 0.965, -0.30, 0.14, 0.76, 0.38, tall ? 60 : 50, 0.015],
-            // BEAT 06 (0.785): TRACK TELEMETRY — 7-Speed PDK, Carbon Console, 10.9" PCM OLED & Sport Chrono!
-            [0.785, -0.41, 0.97, tall ? -0.28 : -0.24, 0.05, 0.735, 0.32, tall ? 58 : 48, 0.018],
-            // Smooth arc forward along passenger dash corner looking diagonally back at full CFRP bucket seats
-            [0.824, -0.44, 0.985, 0.06, 0.18, 0.73, -0.18, tall ? 60 : 50, 0.0],
-            // BEAT 07 (0.860): WEISSACH COCKPIT — 100% INSIDE CABIN framing BOTH sculpted Guards Red CFRP Buckets!
-            [0.860, tall ? -0.42 : -0.46, 0.99, tall ? 0.28 : 0.24, 0.22, 0.71, -0.28, tall ? 62 : 52, -0.014],
-            // Clean high glide back out through open driver window aperture above door beltline!
-            [0.904, 0.74, 1.09, 0.18, 0.02, 0.68, -0.04, tall ? 52 : 44, 0.0],
-            // Smooth unobstructed exit pull-back along driver front-3/4 corridor toward Hero!
-            [0.932, 2.50, 1.18, 2.55, 0.00, 0.60, 0.04, tall ? 50 : 38, 0.0],
-          ];
           const cSample = evalCatmull(cabinKnots, p);
           const subtleCabinVib = scrollDirector.qaScrollActive
             ? 0

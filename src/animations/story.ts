@@ -139,21 +139,40 @@ export function visit(chapter: Chapter) {
   visitStoryPosition(chapters[chapter]);
 }
 
+// All scroll consumers share one measurement. No layout reads in scroll events.
+const observers = new Set<(journey: number) => void>();
+let scrollExtent = 1;
+let override: number | null = null;
+
+function currentJourney() {
+  return override ?? Math.min(1, Math.max(0, window.scrollY / scrollExtent));
+}
+
+function notifyScroll() {
+  const position = currentJourney();
+  observers.forEach(update => update(position));
+}
+
+function measureJourney() {
+  scrollExtent = extent();
+  notifyScroll();
+}
+
 export function observeStory(update: (journey: number) => void) {
-  const read = () => {
-    const qa = parseScrollDevOverride();
-    if (qa !== null) {
-      update(qa);
-      return;
-    }
-    update(Math.min(1, Math.max(0, window.scrollY / extent())));
-  };
-  read();
-  window.addEventListener('scroll', read, { passive: true });
-  window.addEventListener('resize', read);
+  if (!observers.size) {
+    override = parseScrollDevOverride();
+    scrollExtent = extent();
+    window.addEventListener('scroll', notifyScroll, { passive: true });
+    window.addEventListener('resize', measureJourney);
+  }
+  observers.add(update);
+  update(currentJourney());
   return () => {
-    window.removeEventListener('scroll', read);
-    window.removeEventListener('resize', read);
+    observers.delete(update);
+    if (!observers.size) {
+      window.removeEventListener('scroll', notifyScroll);
+      window.removeEventListener('resize', measureJourney);
+    }
   };
 }
 
@@ -240,16 +259,15 @@ export function useStory(): Chapter {
       const j = scrollDirector.journey;
       approach.current = j;
 
-      hero.style.setProperty('--lead', String(j > 0.985 ? 0 : j));
-      document.documentElement.style.setProperty('--journey', (j > 0.992 ? 0 : j).toFixed(4));
-
-      const step = j >= 0.992 ? 1 : Math.min(8, Math.max(1, Math.floor(j * 7.999) + 1));
-      if (label) label.textContent = String(step).padStart(2, '0');
-      hero.dataset.step = String(step);
-      hero.dataset.scene = scrollDirector.sceneId;
-      // Since the experience loops seamlessly back into Scene 1 Studio, never trap in dead-end built state
-      hero.toggleAttribute('data-built', false);
-      hero.toggleAttribute('data-in-motion', j > 0.012 && j < 0.990);
+      // The cover overrides the old --lead animation and header progress bar.
+      // Mutate only the visible chapter, never invalidate the whole document.
+      const step = j >= .992 ? 1 : Math.min(8, Math.floor(j * 7.999) + 1);
+      if (hero.dataset.step !== String(step)) {
+        if (label) label.textContent = String(step).padStart(2, '0');
+        hero.dataset.step = String(step);
+      }
+      if (hero.dataset.scene !== scrollDirector.sceneId) hero.dataset.scene = scrollDirector.sceneId;
+      hero.toggleAttribute('data-in-motion', j > .012 && j < .990);
 
       const stillMoving =
         Math.abs(scrollDirector.targetJourney - scrollDirector.journey) > 0.0002 ||

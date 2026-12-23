@@ -1,4 +1,5 @@
-import { useGLTF, useTexture } from '@react-three/drei';
+import { useLoader } from '@react-three/fiber';
+import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { assetUrl } from '../config/assetUrl';
 import { VEHICLE_ASSET_CONTRACT } from '../config/vehicleAsset';
@@ -11,20 +12,30 @@ export const PRELOAD_MODEL_URLS = [
 export const PRELOAD_BRICK_META_URL = assetUrl('/models/apex-brick-meta.json');
 export const PRELOAD_HDRI_URL = assetUrl('/hall/apex_studio_vault.exr');
 
-export const PRELOAD_TEXTURE_URLS = [
-  assetUrl('/hall/concrete_floor_02_Diffuse.jpg'),
-  assetUrl('/hall/concrete_floor_02_nor_gl.jpg'),
-  assetUrl('/hall/concrete_floor_02_Rough.jpg'),
-  assetUrl('/hall/concrete_wall_007_Diffuse.jpg'),
-  assetUrl('/hall/concrete_wall_007_nor_gl.jpg'),
-  assetUrl('/hall/concrete_wall_007_Rough.jpg'),
-  assetUrl('/hall/hall_wall_neutral_gi.jpg'),
-  assetUrl('/hall/hall_ceiling_gi.jpg'),
-  assetUrl('/hall/hall_outer_ceiling_gi.jpg'),
-  assetUrl('/hall/hall_floor_neutral_gi.jpg'),
-  assetUrl('/hall/hall_floor_cove_gi.jpg'),
-  assetUrl('/hall/porsche_cycles_shadow.png'),
-] as const;
+const maps = {
+  floor: 'concrete_floor_02_Diffuse.jpg',
+  floorNormal: 'concrete_floor_02_nor_gl.jpg',
+  floorRough: 'concrete_floor_02_Rough.jpg',
+  wall: 'concrete_wall_007_Diffuse.jpg',
+  wallNormal: 'concrete_wall_007_nor_gl.jpg',
+  wallRough: 'concrete_wall_007_Rough.jpg',
+  wallGi: 'hall_wall_neutral_gi.jpg',
+  ceiling: 'hall_ceiling_gi.jpg',
+  outerCeiling: 'hall_outer_ceiling_gi.jpg',
+  floorGi: 'hall_floor_neutral_gi.jpg',
+  floorCove: 'hall_floor_cove_gi.jpg',
+  shadow: 'porsche_cycles_shadow.png',
+};
+
+const names = Object.keys(maps) as (keyof typeof maps)[];
+const textureUrls = names.map(key => assetUrl('/hall/' + maps[key]));
+
+// R3F caches by loader AND the full ordered URL list. Every act shares
+// one batch. Materials configure sampling before the first GPU upload.
+export function useStudioMaps() {
+  const textures = useLoader(THREE.TextureLoader, textureUrls);
+  return Object.fromEntries(names.map((key, i) => [key, textures[i]])) as Record<keyof typeof maps, THREE.Texture>;
+}
 
 export type PreloadStageStatus = 'pending' | 'active' | 'done';
 
@@ -258,7 +269,7 @@ export function preloadAllStudioAssets() {
   for (const url of PRELOAD_MODEL_URLS) {
     useGLTF.preload(url, VEHICLE_ASSET_CONTRACT.dracoDecoderPath);
   }
-  useTexture.preload([...PRELOAD_TEXTURE_URLS]);
+  useLoader.preload(THREE.TextureLoader, textureUrls);
   void getBrickMetaPromise();
 }
 
@@ -266,6 +277,24 @@ export function reportLoaderProgress(progress0to100: number) {
   const norm = Math.max(0, Math.min(1, progress0to100 / 100));
   if (Math.abs(norm - state.loaderProgress) < 0.01) return;
   state.loaderProgress = Math.max(state.loaderProgress, norm);
+  emit();
+}
+
+// A restored WebGL context has no programs or textures, even when its
+// decoded assets are still cached. Keep download progress across retries.
+export function resetGpuReadiness(retryDownloads = false) {
+  if (retryDownloads) {
+    // Suspense also caches rejected promises. A manual retry needs fresh requests.
+    for (const url of PRELOAD_MODEL_URLS) useGLTF.clear(url);
+    useLoader.clear(THREE.TextureLoader, textureUrls);
+    state.brickMetaReady = false;
+    brickMetaPromise = null;
+    void getBrickMetaPromise();
+  }
+  state.vehicleMounted = state.monolithMounted = state.deconstructionMounted = state.trackMounted = false;
+  state.hdriReady = state.shadersWarmed = state.stageCalibrated = state.experienceReady = false;
+  state.hdriProgress = state.shaderWarmupProgress = state.stageCalibrationProgress = 0;
+  state.maxReportedPercent = Math.min(state.maxReportedPercent, 69);
   emit();
 }
 
@@ -329,17 +358,7 @@ export function reportStageCalibrationProgress(fraction0to1: number) {
 
 export function markExperienceReady() {
   if (state.experienceReady) return;
-  state.vehicleMounted = true;
-  state.monolithMounted = true;
-  state.deconstructionMounted = true;
-  state.trackMounted = true;
-  state.brickMetaReady = true;
-  state.hdriProgress = 1;
-  state.hdriReady = true;
-  state.shaderWarmupProgress = 1;
-  state.shadersWarmed = true;
-  state.stageCalibrationProgress = 1;
-  state.stageCalibrated = true;
+  if (!getPreloadSnapshot().assetsReadyForWarmup || !state.shadersWarmed || !state.stageCalibrated) return;
   state.experienceReady = true;
   state.maxReportedPercent = 100;
   emit();

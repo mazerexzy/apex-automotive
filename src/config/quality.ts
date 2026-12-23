@@ -24,11 +24,11 @@ export function detectQualityProfile(): StudioQualityProfile {
   const hardwareConcurrency = navigator.hardwareConcurrency || 4;
   const deviceMemory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
 
-  if (prefersReducedMotion || (isSmallScreen && hardwareConcurrency <= 4)) {
+  if (prefersReducedMotion || hardwareConcurrency <= 4 || (deviceMemory ?? 8) <= 4) {
     return QUALITY_PROFILES.low;
   }
 
-  if (isSmallScreen || (deviceMemory !== undefined && deviceMemory <= 4)) {
+  if (isSmallScreen || hardwareConcurrency <= 8) {
     return QUALITY_PROFILES.medium;
   }
 
@@ -64,7 +64,7 @@ export const QUALITY_PROFILES: Record<QualityTier, StudioQualityProfile> = {
   },
   low: {
     tier: 'low',
-    dpr: [1, 1.25],
+    dpr: [0.65, 1],
     antialias: false,
     enableAtmosphericShader: false,
     enableReflectiveFloor: false,

@@ -3,6 +3,24 @@ import type { HoverAudioEventKind } from '../../animations/hoverBus';
 import { scrollDirector } from '../../animations/scrollDirector';
 import { approach } from '../../animations/story';
 
+// Prepare the two long noise buffers during loading. AudioContext creation
+// and playback stay inside the user's gesture. Convolver rates must match.
+function prepareBuffers(sampleRate: number) {
+  function samples(seconds: number, channels: number, decay: number) {
+    const buffer = new AudioBuffer({ numberOfChannels: channels, length: Math.ceil(seconds * sampleRate), sampleRate });
+    for (let channel = 0; channel < channels; channel++) {
+      const data = buffer.getChannelData(channel);
+      for (let i = 0; i < data.length; i++) {
+        data[i] = (Math.random() * 2 - 1) * (decay ? Math.pow(1 - i / data.length, decay) : 1);
+      }
+    }
+    return buffer;
+  }
+  return { impulse: samples(1.9, 2, 3.2), noise: samples(2.6, 1, 0) };
+}
+
+let prepared: ReturnType<typeof prepareBuffers> | undefined;
+
 function createScore() {
   const ctx = new AudioContext();
   const master = ctx.createGain();
@@ -14,23 +32,16 @@ function createScore() {
   master.connect(limiter).connect(ctx.destination);
 
   // Early reflections of the chamber, followed by a short, diffuse stereo tail.
-  const samples = (seconds:number, channels:number, decay:number) => {
-    const buffer = ctx.createBuffer(channels,Math.ceil(seconds*ctx.sampleRate),ctx.sampleRate);
-    for(let channel=0;channel<channels;channel++){
-      const data = buffer.getChannelData(channel);
-      for(let i=0;i<data.length;i++) data[i]=(Math.random()*2-1)*Math.pow(1-i/data.length,decay);
-    }
-    return buffer;
-  };
+  if (prepared?.impulse.sampleRate !== ctx.sampleRate) prepared = prepareBuffers(ctx.sampleRate);
   const room = ctx.createConvolver();
-  room.buffer = samples(1.9,2,3.2);
+  room.buffer = prepared.impulse;
   const wet = ctx.createGain();
   wet.gain.value = .32;
   room.connect(wet).connect(master);
   const send = ctx.createGain();
   send.connect(master);
   send.connect(room);
-  const noise = samples(2.6,1,0);
+  const noise = prepared.noise;
   const vent = ctx.createBufferSource();
   vent.buffer = noise;
   vent.loop = true;
@@ -438,6 +449,7 @@ export function StudioAudio() {
     setEnabled(true);
   }
   useEffect(()=>{
+    if (window.AudioContext && window.AudioBuffer) prepared ??= prepareBuffers(48000);
     window.addEventListener('apex:start',start);
     return ()=>{window.removeEventListener('apex:start',start);stop.current?.();stop.current=null;};
   },[]);

@@ -1,11 +1,9 @@
-import { useEffect, useRef } from 'react';
-import { useProgress } from '@react-three/drei';
+import { useEffect, useRef, type MutableRefObject } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
   getPreloadSnapshot,
   markExperienceReady,
-  reportLoaderProgress,
   reportShaderWarmupProgress,
   reportStageCalibrationProgress,
 } from '../animations/preloadBus';
@@ -16,25 +14,11 @@ interface SavedVisibility {
   frustumCulled: boolean;
 }
 
-const MATERIAL_TEX_KEYS = [
-  'map',
-  'normalMap',
-  'roughnessMap',
-  'metalnessMap',
-  'emissiveMap',
-  'aoMap',
-  'alphaMap',
-  'bumpMap',
-  'clearcoatNormalMap',
-  'clearcoatRoughnessMap',
-  'envMap',
-] as const;
-
 function collectAllSceneTextures(scene: THREE.Scene): THREE.Texture[] {
   const seen = new Set<THREE.Texture>();
   const list: THREE.Texture[] = [];
   const addTex = (val: unknown) => {
-    if (val instanceof THREE.Texture && !seen.has(val)) {
+    if (val instanceof THREE.Texture && !val.isRenderTargetTexture && !seen.has(val)) {
       seen.add(val);
       list.push(val);
     }
@@ -49,10 +33,7 @@ function collectAllSceneTextures(scene: THREE.Scene): THREE.Texture[] {
     const mats = Array.isArray(matOrList) ? matOrList : [matOrList];
     for (const mat of mats) {
       if (!mat) continue;
-      const rec = mat as unknown as Record<string, unknown>;
-      for (const key of MATERIAL_TEX_KEYS) {
-        addTex(rec[key]);
-      }
+      for (const value of Object.values(mat)) addTex(value);
       if (mat instanceof THREE.ShaderMaterial && mat.uniforms) {
         for (const u of Object.values(mat.uniforms)) {
           if (u) addTex(u.value);
@@ -89,147 +70,124 @@ function restoreSubtrees(saved: SavedVisibility[]) {
   }
 }
 
-/**
- * Zero-Freeze GPU Pre-Warming & Stage Calibration Director:
- * Runs while the luxury preloader curtain covers the viewport, guaranteeing that:
- * 1. Every texture across all 4 acts is uploaded to VRAM (`gl.initTexture`) in staggered ticks.
- * 2. Every hidden-on-mount subtree (`StudioDeconstruction`, `MidnightRaceTrack`,
- *    `PorscheTrackShowcaseFX`, `PorscheHoverEffects`, `StoneMonolithDrop` shards/sparks)
- *    is temporarily revealed for `gl.compile(scene, camera)` + a 64x64 offscreen PSO warmup
- *    render so scrolling from Studio -> Shatter -> Track -> Cockpit -> Return has ZERO
- *    mid-scroll ANGLE/D3D11 shader compilation stutters!
- * 3. Only after 2 full-resolution frames settle does it signal `onExperienceReady`.
- */
+// Keep the actual post-processing pipeline idle until the environment and
+// all materials are final. Compiling against the default framebuffer creates
+// different tone mapping / output colour variants from the HDR scene target.
 export function ScenePrewarmer({
-  onExperienceReady,
+  renderFrame, onExperienceReady, anisotropy,
 }: {
-  onExperienceReady?: () => void;
+  renderFrame: MutableRefObject<boolean>;
+  onExperienceReady: () => void;
+  anisotropy: number;
 }) {
   const { gl, scene, camera } = useThree();
-  const { progress } = useProgress();
-  const stageRef = useRef<'waiting' | 'tex-1' | 'tex-2' | 'compile' | 'pso' | 'settle-1' | 'settle-2' | 'done'>('waiting');
-  const texturesRef = useRef<THREE.Texture[]>([]);
-  const readyCallbackRef = useRef(onExperienceReady);
-  readyCallbackRef.current = onExperienceReady;
+  const phase = useRef<'waiting' | 'upload' | 'compiling' | 'draw' | 'settle' | 'fence' | 'done'>('waiting');
+  const queue = useRef<THREE.Texture[]>([]);
+  const count = useRef(0);
+  const compileStart = useRef(0);
+  const fence = useRef<WebGLSync | null>(null);
+  const target = useRef<THREE.WebGLRenderTarget | null>(null);
 
-  // Forward real Three.js DefaultLoadingManager progress into preloadBus
-  useEffect(() => {
-    reportLoaderProgress(progress);
-  }, [progress]);
-
-  // Safety fail-safe so no degraded browser/GPU can ever remain trapped behind the preloader
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      if (stageRef.current !== 'done') {
-        stageRef.current = 'done';
-        markExperienceReady();
-        readyCallbackRef.current?.();
-      }
-    }, 14000);
-    return () => window.clearTimeout(timer);
-  }, []);
+  useEffect(() => () => {
+    target.current?.dispose();
+    if (fence.current) (gl.getContext() as WebGL2RenderingContext).deleteSync(fence.current);
+  }, [gl]);
 
   useFrame(() => {
-    const phase = stageRef.current;
-    if (phase === 'done') return;
-
-    if (phase === 'waiting') {
-      const snap = getPreloadSnapshot();
-      if (!snap.assetsReadyForWarmup) return;
-      texturesRef.current = collectAllSceneTextures(scene);
-      stageRef.current = 'tex-1';
-      reportShaderWarmupProgress(0.12);
+    if (phase.current === 'done') return;
+    if (phase.current === 'compiling') {
+      // Some drivers never report KHR_parallel_shader_compile completion.
+      // The real warmup draw below still has to succeed before proceeding.
+      if (performance.now() - compileStart.current < 30000) return;
+      phase.current = 'draw';
+    }
+    if (phase.current === 'waiting') {
+      if (!getPreloadSnapshot().assetsReadyForWarmup) return;
+      queue.current = collectAllSceneTextures(scene);
+      count.current = queue.current.length;
+      phase.current = 'upload';
+      reportShaderWarmupProgress(.04);
       return;
     }
 
-    if (phase === 'tex-1') {
-      const list = texturesRef.current;
-      const half = Math.ceil(list.length * 0.5);
-      for (let i = 0; i < half; i++) {
-        try {
-          gl.initTexture(list[i]);
-        } catch {
-          // Ignore any procedural/uninitialized data texture gracefully
+    if (phase.current === 'upload') {
+      // Limit both the number of uploads and the CPU time spent per tick.
+      const start = performance.now();
+      for (let i = 0; i < 4 && queue.current.length; i++) {
+        const tex = queue.current.pop()!;
+        if (tex.anisotropy > anisotropy) {
+          tex.anisotropy = anisotropy;
+          tex.needsUpdate = true;
         }
+        gl.initTexture(tex);
+        if (performance.now() - start > 5) break;
       }
-      stageRef.current = 'tex-2';
-      reportShaderWarmupProgress(0.36);
-      return;
-    }
+      reportShaderWarmupProgress(.4 - .36 * queue.current.length / Math.max(1, count.current));
+      if (queue.current.length) return;
 
-    if (phase === 'tex-2') {
-      const list = texturesRef.current;
-      const half = Math.ceil(list.length * 0.5);
-      for (let i = half; i < list.length; i++) {
-        try {
-          gl.initTexture(list[i]);
-        } catch {
-          // Ignore gracefully
-        }
-      }
-      texturesRef.current = [];
-      stageRef.current = 'compile';
-      reportShaderWarmupProgress(0.58);
-      return;
-    }
-
-    if (phase === 'compile') {
+      const hdr = gl.extensions.has('EXT_color_buffer_float');
+      if (hdr) target.current = new THREE.WebGLRenderTarget(48, 48, { type: THREE.HalfFloatType });
       const saved = unhideAllSubtrees(scene);
+      const prev = gl.getRenderTarget();
+      phase.current = 'compiling';
+      compileStart.current = performance.now();
       try {
+        gl.setRenderTarget(target.current);
         scene.updateMatrixWorld(true);
-        gl.compile(scene, camera);
-      } catch {
-        // Fallback cleanly if a shader extension is unavailable
+        // compileAsync snapshots the material list synchronously. Restore the
+        // scene before yielding, even if the driver has no parallel compiler.
+        gl.compileAsync(scene, camera).catch(error => {
+          console.warn('Parallel shader warmup unavailable. Using the draw pass.', error);
+        }).finally(() => { if (phase.current === 'compiling') phase.current = 'draw'; });
+        reportShaderWarmupProgress(.63);
       } finally {
+        gl.setRenderTarget(prev);
         restoreSubtrees(saved);
       }
-      stageRef.current = 'pso';
-      reportShaderWarmupProgress(0.84);
       return;
     }
 
-    if (phase === 'pso') {
-      // Tiny 64x64 offscreen draw pass forces ANGLE/D3D11/Metal driver PSO linking
-      // & vertex buffer uploads for every hidden InstancedMesh & custom ShaderMaterial!
-      const prevTarget = gl.getRenderTarget();
-      const warmRT = new THREE.WebGLRenderTarget(64, 64, {
-        minFilter: THREE.NearestFilter,
-        magFilter: THREE.NearestFilter,
-        depthBuffer: true,
-        stencilBuffer: false,
-      });
+    if (phase.current === 'draw') {
+      const prev = gl.getRenderTarget();
       const saved = unhideAllSubtrees(scene);
       try {
+        gl.setRenderTarget(target.current);
         gl.shadowMap.needsUpdate = true;
-        gl.setRenderTarget(warmRT);
         gl.render(scene, camera);
-      } catch {
-        // Ignore gracefully
       } finally {
-        gl.setRenderTarget(prevTarget);
+        gl.setRenderTarget(prev);
         restoreSubtrees(saved);
-        warmRT.dispose();
+        target.current?.dispose();
+        target.current = null;
       }
-      stageRef.current = 'settle-1';
-      reportShaderWarmupProgress(1.0);
-      reportStageCalibrationProgress(0.35);
-      return;
-    }
-
-    if (phase === 'settle-1') {
+      reportShaderWarmupProgress(1);
+      reportStageCalibrationProgress(.2);
       gl.shadowMap.needsUpdate = true;
-      stageRef.current = 'settle-2';
-      reportStageCalibrationProgress(0.75);
+      renderFrame.current = true;
+      phase.current = 'settle';
       return;
     }
 
-    if (phase === 'settle-2') {
-      stageRef.current = 'done';
-      reportStageCalibrationProgress(1.0);
-      markExperienceReady();
-      readyCallbackRef.current?.();
+    const ctx = gl.getContext() as WebGL2RenderingContext;
+    if (phase.current === 'settle') {
+      // The first full-resolution HDR, bloom and composite frame is submitted.
+      // Poll a fence instead of synchronously blocking with gl.finish().
+      fence.current = ctx.fenceSync(ctx.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      ctx.flush();
+      renderFrame.current = false;
+      phase.current = 'fence';
+      reportStageCalibrationProgress(.75);
+      return;
     }
-  });
-
+    if (fence.current) {
+      if (ctx.clientWaitSync(fence.current, 0, 0) === ctx.TIMEOUT_EXPIRED) return;
+      ctx.deleteSync(fence.current);
+      fence.current = null;
+    }
+    phase.current = 'done';
+    reportStageCalibrationProgress(1);
+    markExperienceReady();
+    onExperienceReady();
+  }, .9);
   return null;
 }

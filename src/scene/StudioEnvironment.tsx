@@ -1,16 +1,11 @@
+import { useStudioMaps } from '../animations/preloadBus';
 import { Suspense, useContext, useEffect, useRef, useState } from 'react';
-import { useTexture } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { seismicState } from '../animations/impactBus';
 import { scrollDirector } from '../animations/scrollDirector';
 import { approach, mechanism } from '../animations/story';
-import { assetUrl } from '../config/assetUrl';
 import type { StudioQualityProfile } from '../config/quality';
-import {
-  createProceduralAutomotiveTextures,
-  type ProceduralAutomotiveTextures,
-} from '../materials/automotiveTextures';
 import { createStudioDustMaterial } from '../shaders/studioDustShader';
 import { AssemblyShadows } from './AssemblyShadows';
 import { CellPalette } from './CellPalette';
@@ -26,7 +21,6 @@ interface StudioEnvironmentProps {
 }
 
 interface EnvironmentGpuResources {
-  textures: ProceduralAutomotiveTextures;
   dustMaterial: THREE.ShaderMaterial;
   dustGeometry: THREE.BufferGeometry;
 }
@@ -87,7 +81,7 @@ function CyclesFloorShadow({
   cover: boolean;
   explodeProgressRef: React.MutableRefObject<number>;
 }) {
-  const shadowTex = useTexture(assetUrl('/hall/porsche_cycles_shadow.png'));
+  const { shadow: shadowTex } = useStudioMaps();
   const meshRef = useRef<THREE.Mesh>(null);
   const matRef = useRef<THREE.MeshBasicMaterial>(null);
 
@@ -154,22 +148,21 @@ export function StudioEnvironment({
   const baseRingY = isPortrait ? 3.55 : 2.4;
 
   useEffect(() => {
+    if (!quality.dustParticleCount) return;
     const next: EnvironmentGpuResources = {
-      textures: createProceduralAutomotiveTextures(),
       dustMaterial: createStudioDustMaterial(gl.getPixelRatio(), palette.accent),
       dustGeometry: buildDustGeometry(quality.dustParticleCount),
     };
     setResources(next);
 
     return () => {
-      next.textures.dispose();
       next.dustMaterial.dispose();
       next.dustGeometry.dispose();
     };
   }, [gl, quality.dustParticleCount, palette.accent]);
 
   useFrame((state) => {
-    if (!resources) return;
+    if (!resources || !quality.dustParticleCount) return;
     const p = approach.current;
     const { ignition } = mechanism(p);
 

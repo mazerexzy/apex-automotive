@@ -13,11 +13,15 @@
         zoomSite: false
       };
     </script>
-    <script src="%BASE_URL%alien-preloader.js"></script>
+    <script defer src="%BASE_URL%alien-preloader.js"></script>
     <meta
       name="description"
       content="APEX AUTOMOTIVE — Bespoke automotive gallery and interactive 3D showcase featuring the Porsche 911 GT3 RS. Created by Alien."
     />
+    <style>html { background: #050507 } html.ap-lock { overflow: hidden !important }</style>
+    <link rel="preload" href="%BASE_URL%hall/apex_studio_vault.exr" as="fetch" crossorigin />
+    <link rel="preload" href="%BASE_URL%models/porsche-911-gt3-rs.glb" as="fetch" crossorigin />
+    <link rel="preload" href="%BASE_URL%models/apex-stone-monolith.glb" as="fetch" crossorigin />
     <meta name="theme-color" content="#050507" />
     <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
     <title>APEX AUTOMOTIVE — Porsche 911 GT3 RS</title>

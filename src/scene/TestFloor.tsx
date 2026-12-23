@@ -1,10 +1,9 @@
+import { useStudioMaps } from '../animations/preloadBus';
 import { useContext, useEffect, useMemo } from 'react';
-import { useTexture } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { hoverState } from '../animations/hoverBus';
 import { scrollDirector } from '../animations/scrollDirector';
-import { assetUrl } from '../config/assetUrl';
 import { CellPalette } from './CellPalette';
 import { pccbFloorGlowState } from './vehicle/PorscheHoverEffects';
 
@@ -19,13 +18,7 @@ import { pccbFloorGlowState } from './vehicle/PorscheHoverEffects';
  */
 export function TestFloor(_props: { resolution: number; reduced: boolean }) {
   const palette = useContext(CellPalette);
-  const [albedo, normalTex, rough, floorNeutralGi, floorCoveGi] = useTexture([
-    assetUrl('/hall/concrete_floor_02_Diffuse.jpg'),
-    assetUrl('/hall/concrete_floor_02_nor_gl.jpg'),
-    assetUrl('/hall/concrete_floor_02_Rough.jpg'),
-    assetUrl('/hall/hall_floor_neutral_gi.jpg'),
-    assetUrl('/hall/hall_floor_cove_gi.jpg'),
-  ]);
+  const { floor: albedo, floorNormal: normalTex, floorRough: rough, floorGi: floorNeutralGi, floorCove: floorCoveGi } = useStudioMaps();
 
   const floor = useMemo(() => {
     for (const tex of [albedo, normalTex, rough]) {

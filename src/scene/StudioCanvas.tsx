@@ -1,3 +1,4 @@
+import { resetGpuReadiness, subscribePreload } from '../animations/preloadBus';
 import { visitCollection } from '../animations/story';
 import { Component, type ComponentProps, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { Canvas, useThree, useFrame } from '@react-three/fiber';
@@ -25,6 +26,7 @@ interface StudioCanvasProps {
   reducedMotion: boolean;
   resetSignal: number;
   onVehicleReady?: (result: VehicleCalibrationResult) => void;
+  introDone: boolean;
   onExperienceReady?: () => void;
   onWebGLUnavailableChange?: (unavailable: boolean) => void;
   onOrbitStateChange?: (isModified: boolean) => void;
@@ -168,22 +170,29 @@ function WebGLContextGuard({ onGenuineContextLost }: { onGenuineContextLost: () 
   return null;
 }
 
-// Adjust internal resolution only after sustained slow frames. Never rebuild the scene.
-function PixelBudget({ paused, limit }: { paused: boolean; limit: number }) {
-  const { setDpr, size } = useThree();
+function maxResolution(quality: StudioQualityProfile) {
+  const budget = quality.tier === 'low' ? 800000 : quality.tier === 'medium' ? 1250000 : 1850000;
+  return Math.min(quality.dpr[1], 1.75, window.devicePixelRatio || 1,
+    Math.sqrt(budget / Math.max(1, window.innerWidth * window.innerHeight)));
+}
+
+// Keep the chosen DPR in the Canvas prop. Otherwise each React update resets
+// R3F to the device DPR and reallocates all three HDR targets during scroll.
+function PixelBudget({ paused, quality, active, setDpr }: {
+  paused: boolean;
+  quality: StudioQualityProfile;
+  active: boolean;
+  setDpr: (value: number) => void;
+}) {
+  const size = useThree(state => state.size);
   const sample = useRef({ seconds: 0, frames: 0, slow: 0, fast: 0 });
-  const maximum = Math.min(
-    limit,
-    1.75,
-    window.devicePixelRatio || 1,
-    Math.sqrt(1850000 / Math.max(1, size.width * size.height))
-  );
+  const maximum = maxResolution(quality);
   useEffect(() => {
     sample.current = { seconds: 0, frames: 0, slow: 0, fast: 0 };
     setDpr(maximum);
   }, [maximum, setDpr]);
   useFrame(({gl}, dt) => {
-    if (paused || document.hidden || dt > 1) return;
+    if (!active || paused || document.hidden || dt > 2) return;
     const s = sample.current;
     s.frames++;
     s.seconds += dt;
@@ -193,11 +202,11 @@ function PixelBudget({ paused, limit }: { paused: boolean; limit: number }) {
     s.fast = fps > 56 ? s.fast + 1 : 0;
     s.seconds = s.frames = 0;
     const current = gl.getPixelRatio();
-    const floor = Math.min(.8, maximum);
-    if (s.slow >= 2 && current > floor) {
-      setDpr(Math.max(floor, current - .2));
+    const floor = Math.min(maximum, Math.max(maximum * .72, 360 / Math.max(1, Math.min(size.width, size.height))));
+    if (s.slow >= (fps < 26 ? 1 : 2) && current > floor) {
+      setDpr(Math.max(floor, current - (fps < 26 ? .3 : .15)));
       s.slow = 0;
-    } else if (s.fast >= 5 && current < maximum) {
+    } else if (s.fast >= 8 && current < maximum) {
       setDpr(Math.min(maximum, current + .1));
       s.fast = 0;
     }
@@ -219,12 +228,14 @@ export function StudioCanvas({
   reducedMotion,
   resetSignal,
   onVehicleReady,
+  introDone,
   onExperienceReady,
   onWebGLUnavailableChange,
   onOrbitStateChange,
   onAutoOrbitPause,
 }: StudioCanvasProps) {
   const [quality, setQuality] = useState<StudioQualityProfile>(() => detectQualityProfile());
+  const [dpr, setDpr] = useState(() => maxResolution(quality));
   const [canvasKey, setCanvasKey] = useState(0);
   const [status, setStatus] = useState<'active' | 'recovering' | 'unavailable'>('active');
   const [errorReason, setErrorReason] = useState<string | null>(null);
@@ -238,8 +249,24 @@ export function StudioCanvas({
   }, []);
 
   useEffect(() => {
-    onWebGLUnavailableChange?.(status !== 'active');
+    onWebGLUnavailableChange?.(status === 'unavailable');
   }, [status, onWebGLUnavailableChange]);
+
+  // A stalled request must not masquerade as a successful warmup. Show
+  // the existing accessible fallback with Retry if there is no progress.
+  useEffect(() => {
+    if (status !== 'active') return;
+    let timer: number | undefined;
+    const stop = subscribePreload(({ experienceReady }) => {
+      window.clearTimeout(timer);
+      if (experienceReady) return;
+      timer = window.setTimeout(() => {
+        setErrorReason('Loading stopped. Check your connection and retry.');
+        setStatus('unavailable');
+      }, 120000);
+    });
+    return () => { stop(); window.clearTimeout(timer); };
+  }, [status, canvasKey]);
 
   const triggerCleanRemount = useCallback(() => {
     if (retryTimerRef.current !== null) {
@@ -258,6 +285,7 @@ export function StudioCanvas({
     const remount = () => {
       if (document.visibilityState !== 'visible') return;
       recoveryAttemptsRef.current += 1;
+      resetGpuReadiness();
       setCanvasKey((k) => k + 1);
       setStatus('active');
     };
@@ -306,6 +334,7 @@ export function StudioCanvas({
   const handleManualReload = useCallback(() => {
     recoveryAttemptsRef.current = 0;
     setErrorReason(null);
+    resetGpuReadiness(true);
     setCanvasKey((k) => k + 1);
     setStatus('active');
   }, []);
@@ -353,12 +382,12 @@ export function StudioCanvas({
         <Canvas
           frameloop={paused ? "demand" : "always"}
           key={`gl-${canvasKey}`}
-          dpr={quality.dpr}
+          dpr={dpr}
           shadows={quality.tier !== 'low' ? 'percentage' : false}
           camera={{ fov: 34, near: 0.12, far: 280, position: [4.75, 1.55, 5.25] }}
           gl={glFactory}
         >
-          <PixelBudget paused={paused} limit={quality.dpr[1]} />
+          <PixelBudget setDpr={setDpr} paused={paused} quality={quality} active={introDone} />
           <WebGLContextGuard onGenuineContextLost={triggerCleanRemount} />
           <StudioScene
             cover={cover}
@@ -372,6 +401,7 @@ export function StudioCanvas({
             reducedMotion={reducedMotion}
             resetSignal={resetSignal}
             onVehicleReady={handleVehicleReady}
+            introDone={introDone}
             onExperienceReady={onExperienceReady}
             onOrbitStateChange={onOrbitStateChange}
             onAutoOrbitPause={onAutoOrbitPause}

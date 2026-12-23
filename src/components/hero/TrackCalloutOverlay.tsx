@@ -38,7 +38,7 @@ export function TrackCalloutOverlay({ visible }: TrackCalloutOverlayProps) {
   useEffect(() => {
     if (!visible) return;
 
-    let raf = 0;
+    let raf = 0, lastWidth = 0, lastHeight = 0;
     const tick = () => {
       raf = requestAnimationFrame(tick);
 
@@ -95,7 +95,7 @@ export function TrackCalloutOverlay({ visible }: TrackCalloutOverlayProps) {
         card.style.right = '20px';
         card.style.top = `${Math.round(cardTopY)}px`;
         card.style.transform = 'none';
-        card.dataset.align = 'left';
+        if (card.dataset.align !== 'left') card.dataset.align = 'left';
       } else {
         const isLeft = spec.labelSide === 'left';
         const dx = spec.labelOffsetX * w;
@@ -120,19 +120,14 @@ export function TrackCalloutOverlay({ visible }: TrackCalloutOverlayProps) {
           ? Math.max(leftSafe, Math.min(ex - 40, ex - shelfLen))
           : Math.min(w - rightSafe, Math.max(ex + 40, ex + shelfLen));
 
-        // Position editorial card flush to the horizontal shelf tip
+        // Keep layout fixed while following the projected mesh with the compositor.
+        const x = tx + (isLeft ? -16 : 16) + (1 - op) * (isLeft ? 14 : -14);
+        card.style.left = '0';
+        card.style.top = '0';
         card.style.right = 'auto';
-        if (isLeft) {
-          card.style.left = `${Math.round(tx - 16)}px`;
-          card.style.top = `${Math.round(ey)}px`;
-          card.style.transform = `translate(-100%, -50%) translate3d(${((1 - op) * 14).toFixed(1)}px, 0, 0)`;
-          card.dataset.align = 'right';
-        } else {
-          card.style.left = `${Math.round(tx + 16)}px`;
-          card.style.top = `${Math.round(ey)}px`;
-          card.style.transform = `translate(0%, -50%) translate3d(${((1 - op) * -14).toFixed(1)}px, 0, 0)`;
-          card.dataset.align = 'left';
-        }
+        card.style.transform = 'translate3d(' + x.toFixed(1) + 'px,' + ey.toFixed(1) + 'px,0) translate(' + (isLeft ? '-100%' : '0%') + ',-50%)';
+        const align = isLeft ? 'right' : 'left';
+        if (card.dataset.align !== align) card.dataset.align = align;
       }
 
       // Compute exact polyline length so SVG stroke physically draws itself from the 3D anchor dot!
@@ -146,7 +141,11 @@ export function TrackCalloutOverlay({ visible }: TrackCalloutOverlayProps) {
         ? `${ax.toFixed(1)},${ay.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)} ${ex.toFixed(1)},${(h - 178).toFixed(1)}`
         : `${ax.toFixed(1)},${ay.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)} ${tx.toFixed(1)},${ey.toFixed(1)}`;
 
-      svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+      if (w !== lastWidth || h !== lastHeight) {
+        svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+        lastWidth = w;
+        lastHeight = h;
+      }
 
       lineShadow.setAttribute('points', pts);
       lineShadow.style.strokeDasharray = `${totalLen.toFixed(1)}`;
