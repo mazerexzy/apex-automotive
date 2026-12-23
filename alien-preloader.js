@@ -16,9 +16,7 @@
       bg: "#050507",            // фон (під темну обсидіанову тему APEX)
       ink: "#F4F5F7",           // колір напису
       minTime: 0,               // мінімум мс показу (0 = рівно стільки, скільки триває анімація)
-      maxTime: 8000,            // максимум мс
       zoomSite: false,          // не масштабувати <body>, щоб не зсувати position:fixed прелоудер
-      waitImages: false,        // true = чекати, поки завантажаться всі картинки
       hold: 520,                // пауза в мс: готовий напис стоїть, щоб його прочитали
       speed: 0.76               // швидкість анімації
     },
@@ -93,7 +91,7 @@
     "@media (prefers-reduced-motion:reduce){#alien-preloader,#alien-preloader *{animation:none!important;transition:opacity .3s!important}#alien-preloader .ap-ch,#alien-preloader .ap-line{transform:none}#alien-preloader .ap-brand::before{transform:none}#alien-preloader .ap-brand svg{fill:" + cfg.bg + "}html.ap-zoom body{animation:none!important}#alien-preloader.ap-hide{transform:none;opacity:0}}" +
     "html.ap-lock,html.ap-lock body{overflow:hidden!important}";
 
-  var start = Date.now();
+  var start, resolveIntro, playback;
   var root, done = false;
   window.__alienIntroDone = false;
 
@@ -101,6 +99,7 @@
     if (window.__alienIntroDone) return;
     window.__alienIntroDone = true;
     window.dispatchEvent(new Event("alien:done"));
+    resolveIntro();
   }
 
   function mount() {
@@ -132,7 +131,7 @@
       }
       var html = document.documentElement;
       root.classList.add("ap-out", "ap-hide");
-      html.classList.remove("ap-lock");
+
       if (cfg.zoomSite) html.classList.add("ap-zoom");
       setTimeout(function () {
         if (root && root.parentNode) root.remove();
@@ -142,16 +141,16 @@
     }, wait);
   }
 
-  mount();
-
-  if (cfg.waitImages) {
-    if (document.readyState === "complete") finish();
-    else window.addEventListener("load", finish);
-  } else {
-    if (document.readyState !== "loading") finish();
-    else document.addEventListener("DOMContentLoaded", finish);
-  }
-  setTimeout(finish, cfg.maxTime);
-
-  window.alienPreloaderDone = finish;
+  // Register during boot. The chronograph owns the handoff and the scroll lock.
+  window.playAlienIntro = function () {
+    if (!playback) {
+      playback = new Promise(function (resolve) {
+        resolveIntro = resolve;
+        start = Date.now();
+        mount();
+        finish();
+      });
+    }
+    return playback;
+  };
 })();
